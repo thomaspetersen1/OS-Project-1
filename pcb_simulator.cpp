@@ -4,10 +4,24 @@
 #include <string>
 #include <algorithm>
 
+#include <set>
+#include <string>
+
 // Define the PCB structure (YOU MUST IMPLEMENT THIS)
 struct PCB {
     // TODO: Add fields: pid, state, pc, total_work
+    int pid; // Process ID
+    std::string state; // Process State (Ready, Running, Terminated)
+    int pc; // Program Counter
+    int total_work; // Total work units needed
+
     // TODO: Add constructor PCB
+    PCB(int pidVal, int total_workVal) {
+        pid = pidVal;
+        total_work = total_workVal;
+        pc = 0;
+        state = "";
+    }
 };
 
 // Print states of all processes, sorted by PID (PROVIDED - DO NOT MODIFY)
@@ -28,6 +42,48 @@ void kernelSimulator(std::vector<PCB>& pcbs, int timeQuantum) {
     //For each timed interrupt call printProcessStates
     //You may create helper functions as needed
     //Add comments to describe your implementation of this function and/or other helper functions
+
+    std::queue<PCB*> readyQueue; // queue for all processes that are ready
+    
+    // place all of the processes in the vector into the ready queue and change state to ready
+    for (auto &pcb: pcbs) {
+        readyQueue.push(&pcb);
+        pcb.state = "Ready";
+    }
+
+    int timeSliceCount = 1; // variable to track Interrupt #
+
+    // Go through queue until it's empty
+    while (!readyQueue.empty()){
+        // Get the first pcb in the Q and remove it from the Q
+        PCB* current = readyQueue.front();
+        readyQueue.pop();
+
+        // set current's state to running
+        current->state = "Running";
+
+        // compare the current pcb's (total work - process counter) to the time quantum
+        // take lowest one -> work units can't be greater than time quantum
+        int workPerRun = std::min(timeQuantum, current->total_work - current->pc);
+
+        // add work from this run to the current's pc
+        current->pc += workPerRun;
+
+        // check if current's pc has completed the total work
+        if (current->pc >= current->total_work){
+            current->state = "Terminated";
+        } 
+        
+        // print state at the interrupt
+        printProcessStates(pcbs, timeSliceCount);
+        timeSliceCount++;
+
+        // if current still has more work to do, set state to ready and put into back of Q
+        if (current->state != "Terminated") {
+            current->state = "Ready";
+            readyQueue.push(current);
+        }
+    }
 }
 
 
@@ -60,7 +116,9 @@ int main() {
             return 1;
         }
         // TODO: Add check for unique PIDs (e.g insert pid into the set pids)
+        pids.insert(pid);
         // TODO: Create PCB and add to pcbs (e.g., pcbs.emplace_back(pid, work))
+        pcbs.emplace_back(pid, work);
     }
     
     int timeQuantum = 2;
